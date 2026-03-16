@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VoiceNotes AI</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0f0f1a;
+      color: #e8e8f0;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1a1a2e; }
+    ::-webkit-scrollbar-thumb { background: #3a3a5a; border-radius: 3px; }
+
+    .header { text-align: center; margin-bottom: 36px; }
+    .header .eyebrow {
+      font-size: 13px; letter-spacing: 6px; color: #e05c2a;
+      text-transform: uppercase; margin-bottom: 8px; font-family: sans-serif;
+    }
+    .header h1 {
+      font-size: 36px; font-weight: 400; letter-spacing: 2px; color: #f0f0ff;
+    }
+    .header p {
+      color: #666; font-size: 14px; margin-top: 8px; font-family: sans-serif;
+    }
+
+    .card {
+      width: 100%; max-width: 680px;
+      background: #16162a;
+      border-radius: 16px;
+      border: 1px solid #2a2a3e;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #2a2a3e;
+    }
+    .tab-btn {
+      flex: 1; padding: 14px 20px;
+      background: none; border: none; border-bottom: 2px solid transparent;
+      color: #555; font-size: 14px; font-family: sans-serif;
+      letter-spacing: 1px; cursor: pointer; transition: all 0.2s;
+    }
+    .tab-btn.active {
+      color: #e8e8f0;
+      border-bottom: 2px solid #e05c2a;
+    }
+
+    .panel { padding: 28px 28px 24px; }
+    .panel.hidden { display: none; }
+
+    .row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .field { flex: 1; min-width: 140px; }
+    .field.wide { flex: 2; min-width: 200px; }
+    label {
+      font-size: 11px; letter-spacing: 2px; color: #888;
+      display: block; margin-bottom: 6px;
+      font-family: sans-serif; text-transform: uppercase;
+    }
+    select {
+      width: 100%; background: #1e1e32;
+      border: 1px solid #2a2a3e; color: #e8e8f0;
+      border-radius: 8px; padding: 8px 12px;
+      font-size: 14px; font-family: sans-serif; cursor: pointer;
+      outline: none;
+    }
+
+    .mic-area {
+      display: flex; flex-direction: column;
+      align-items: center; gap: 16px; margin-bottom: 24px;
+    }
+    #mic-btn {
+      width: 80px; height: 80px; border-radius: 50%;
+      background: #2a2a3e; border: 3px solid #3a3a5a;
+      font-size: 30px; cursor: pointer;
+      transition: all 0.3s; outline: none;
+    }
+    #mic-btn.recording {
+      background: #e05c2a;
+      border-color: #ff8a60;
+      box-shadow: 0 0 30px rgba(224,92,42,0.5);
+    }
+    #mic-btn:hover { filter: brightness(1.15); }
+    #mic-btn:active { transform: scale(0.97); }
+
+    .wave-status { display: flex; align-items: center; gap: 10px; font-family: sans-serif; font-size: 13px; }
+    .waves { display: flex; align-items: center; gap: 3px; height: 28px; }
+    .wave-bar {
+      width: 4px; border-radius: 2px;
+      background: #3a3a4a; height: 6px; transition: background 0.3s;
+    }
+    @keyframes wave {
+      0% { height: 6px; }
+      100% { height: 26px; }
+    }
+    .waves.active .wave-bar {
+      background: #e05c2a;
+      animation: wave 0.9s ease-in-out infinite alternate;
+    }
+    .waves.active .wave-bar:nth-child(1) { animation-delay: 0s; }
+    .waves.active .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .waves.active .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .waves.active .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .waves.active .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+    .waves.active .wave-bar:nth-child(6) { animation-delay: 0.5s; }
+    .waves.active .wave-bar:nth-child(7) { animation-delay: 0.6s; }
+    #status-text { color: #555; }
+    #status-text.active { color: #e05c2a; }
+
+    .transcript-box {
+      background: #0f0f1a; border: 1px solid #2a2a3e;
+      border-radius: 10px; padding: 16px;
+      min-height: 140px; font-size: 15px; line-height: 1.7;
+      color: #c8c8e0; margin-bottom: 16px;
+    }
+    .transcript-box .placeholder { color: #333; font-style: italic; font-family: sans-serif; font-size: 14px; }
+    .interim { color: #666; font-style: italic; }
+
+    #edit-area {
+      width: 100%; background: #1a1a2e;
+      border: 1px solid #3a3a5e; color: #e8e8f0;
+      border-radius: 10px; padding: 14px;
+      font-size: 14px; font-family: Georgia, serif;
+      line-height: 1.7; min-height: 100px;
+      resize: vertical; outline: none; margin-bottom: 16px;
+      display: none;
+    }
+
+    .error-box {
+      background: #2a1a1a; border: 1px solid #6a2a2a;
+      border-radius: 8px; padding: 10px 14px;
+      color: #ff8a8a; font-size: 13px; font-family: sans-serif;
+      margin-bottom: 16px; display: none;
+    }
+
+    .btn-row { display: flex; gap: 10px; }
+    .btn {
+      padding: 12px 20px; border-radius: 10px;
+      border: none; font-size: 14px; font-family: sans-serif;
+      cursor: pointer; transition: all 0.2s; letter-spacing: 1px;
+    }
+    .btn:hover { filter: brightness(1.15); }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { cursor: not-allowed; filter: none; }
+    .btn-primary {
+      flex: 2; background: #2a2a3e; color: #444; font-weight: 600;
+    }
+    .btn-primary.ready { background: #e05c2a; color: #fff; }
+    .btn-secondary {
+      flex: 1; background: #1e1e32; color: #888;
+    }
+
+    /* Result panel */
+    .result-meta {
+      font-size: 11px; letter-spacing: 2px; color: #888;
+      font-family: sans-serif; text-transform: uppercase; margin-bottom: 14px;
+    }
+    .result-box {
+      background: #0f0f1a; border: 1px solid #2a2a3e;
+      border-radius: 10px; padding: 20px;
+      font-size: 15px; line-height: 1.8; color: #d8d8f0;
+      white-space: pre-wrap; min-height: 180px;
+      margin-bottom: 20px; max-height: 360px; overflow-y: auto;
+    }
+    .result-btn-row { display: flex; gap: 10px; }
+    .btn-copy {
+      flex: 1; background: #1e1e32; color: #a0a0c0;
+      border: 1px solid #2a2a4a; padding: 11px 16px;
+      border-radius: 10px; font-size: 14px; font-family: sans-serif;
+    }
+    .btn-copy.copied { background: #1e3a1e; color: #6aba6a; border-color: #4a8a4a; }
+    .btn-download {
+      flex: 1; background: #e05c2a; color: #fff;
+      padding: 11px 16px; border-radius: 10px;
+      font-size: 14px; font-family: sans-serif; font-weight: 600;
+    }
+
+    .empty-result {
+      text-align: center; padding: 60px 20px;
+      color: #444; font-family: sans-serif;
+    }
+    .empty-result .icon { font-size: 40px; margin-bottom: 16px; }
+    .btn-back {
+      margin-top: 16px; padding: 10px 24px;
+      background: #2a2a3e; border-radius: 8px;
+      color: #888; font-family: sans-serif; font-size: 14px;
+    }
+
+    footer {
+      color: #333; font-size: 12px; margin-top: 24px;
+      font-family: sans-serif; text-align: center;
+    }
+
+    /* ⚠️ API Key Notice */
+    .api-notice {
+      width: 100%; max-width: 680px;
+      background: #1e1e0a; border: 1px solid #5a5a1a;
+      border-radius: 10px; padding: 14px 18px;
+      margin-bottom: 20px; font-family: sans-serif; font-size: 13px; color: #c8c870;
+    }
+    .api-notice strong { color: #e8e840; }
+    .api-key-input {
+      width: 100%; background: #0f0f0a;
+      border: 1px solid #5a5a1a; color: #e8e870;
+      border-radius: 6px; padding: 8px 12px;
+      font-size: 13px; font-family: monospace;
+      margin-top: 8px; outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="eyebrow">Voice · Notes · AI</div>
+    <h1>Sprachnotizen</h1>
+    <p>Aufnehmen · Zusammenfassen · Speichern</p>
+  </div>
+
+  <!-- API Key Notice -->
+  <div class="api-notice">
+    <strong>🔑 Claude API-Schlüssel erforderlich</strong> für die KI-Zusammenfassung.<br>
+    Hol dir einen kostenlosen Key auf <a href="https://console.anthropic.com" target="_blank" style="color:#e8e840">console.anthropic.com</a> und gib ihn hier ein:
+    <input type="password" class="api-key-input" id="api-key-input" placeholder="sk-ant-api03-..." />
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('aufnahme')">🎙 Aufnahme</button>
+      <button class="tab-btn" onclick="switchTab('ergebnis')">✨ Ergebnis</button>
+    </div>
+
+    <!-- Aufnahme Panel -->
+    <div class="panel" id="panel-aufnahme">
+      <div class="row">
+        <div class="field">
+          <label>Sprache</label>
+          <select id="lang-select">
+            <option value="de-DE">Deutsch</option>
+            <option value="en-US">English</option>
+          </select>
+        </div>
+        <div class="field wide">
+          <label>Ausgabeformat</label>
+          <select id="mode-select">
+            <option value="kurz">⚡ Kurze Zusammenfassung</option>
+            <option value="bullets">• Stichpunkte</option>
+            <option value="bericht">📋 Strukturierter Bericht</option>
+            <option value="original">📝 Originaltext behalten</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mic-area">
+        <button id="mic-btn" onclick="toggleRecording()">🎙</button>
+        <div class="wave-status">
+          <div class="waves" id="waves">
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+          <span id="status-text">Klicken zum Starten</span>
+        </div>
+      </div>
+
+      <div class="transcript-box" id="transcript-display">
+        <span class="placeholder">Der erkannte Text erscheint hier...</span>
+      </div>
+
+      <textarea id="edit-area" placeholder="Text hier bearbeiten..." oninput="onEditChange(this)"></textarea>
+
+      <div class="error-box" id="error-box"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="summarize-btn" onclick="summarize()" disabled>✨ Zusammenfassen</button>
+        <button class="btn btn-secondary" id="clear-btn" onclick="clearAll()" style="display:none">🗑 Löschen</button>
+      </div>
+    </div>
+
+    <!-- Ergebnis Panel -->
+    <div class="panel hidden" id="panel-ergebnis">
+      <div id="result-content">
+        <div class="empty-result">
+          <div class="icon">✨</div>
+          <p>Noch kein Ergebnis. Nimm zuerst Text auf und klicke auf „Zusammenfassen".</p>
+          <button class="btn btn-back" onclick="switchTab('aufnahme')">→ Zur Aufnahme</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Spracherkennung via Web Speech API · Zusammenfassung via Claude AI</footer>
+
+  <script>
+    let recording = false;
+    let recognition = null;
+    let finalTranscript = "";
+    let currentSummary = "";
+
+    const MODES = {
+      kurz: "⚡ Kurze Zusammenfassung",
+      bullets: "• Stichpunkte",
+      bericht: "📋 Strukturierter Bericht",
+      original: "📝 Originaltext"
+    };
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', (i === 0) === (tab === 'aufnahme'));
+      });
+      document.getElementById('panel-aufnahme').classList.toggle('hidden', tab !== 'aufnahme');
+      document.getElementById('panel-ergebnis').classList.toggle('hidden', tab !== 'ergebnis');
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('error-box');
+      box.textContent = '⚠ ' + msg;
+      box.style.display = msg ? 'block' : 'none';
+    }
+
+    function updateTranscriptDisplay() {
+      const display = document.getElementById('transcript-display');
+      if (finalTranscript) {
+        display.innerHTML = finalTranscript;
+        const editArea = document.getElementById('edit-area');
+        editArea.style.display = 'block';
+        editArea.value = finalTranscript;
+      } else {
+        display.innerHTML = '<span class="placeholder">Der erkannte Text erscheint hier...</span>';
+        document.getElementById('edit-area').style.display = 'none';
+      }
+      const hasText = finalTranscript.trim().length > 0;
+      document.getElementById('summarize-btn').disabled = !hasText;
+      document.getElementById('summarize-btn').classList.toggle('ready', hasText);
+      document.getElementById('clear-btn').style.display = hasText ? 'inline-block' : 'none';
+    }
+
+    function toggleRecording() {
+      if (recording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    }
+
+    function startRecording() {
+      showError('');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showError('Spracherkennung wird von diesem Browser nicht unterstützt. Bitte Chrome oder Edge verwenden.');
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = document.getElementById('lang-select').value;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = (e) => {
+        let final = '';
+        let interim = '';
+        for (let i = 0; i < e.results.length; i++) {
+          if (e.results[i].isFinal) final += e.results[i][0].transcript + ' ';
+          else interim += e.results[i][0].transcript;
+        }
+        if (final) finalTranscript = final;
+        const display = document.getElementById('transcript-display');
+        display.innerHTML = finalTranscript + (interim ? '<span class="interim"> ' + interim + '</span>' : '');
+      };
+
+      recognition.onerror = (e) => {
+        showError('Mikrofon-Fehler: ' + e.error);
+        setRecordingState(false);
+      };
+
+      recognition.onend = () => {
+        updateTranscriptDisplay();
+        setRecordingState(false);
+      };
+
+      recognition.start();
+      setRecordingState(true);
+    }
+
+    function stopRecording() {
+      if (recognition) recognition.stop();
+      setRecordingState(false);
+    }
+
+    function setRecordingState(isRecording) {
+      recording = isRecording;
+      const btn = document.getElementById('mic-btn');
+      const waves = document.getElementById('waves');
+      const status = document.getElementById('status-text');
+      btn.textContent = isRecording ? '⏹' : '🎙';
+      btn.classList.toggle('recording', isRecording);
+      waves.classList.toggle('active', isRecording);
+      status.textContent = isRecording ? 'Aufnahme läuft...' : 'Klicken zum Starten';
+      status.classList.toggle('active', isRecording);
+    }
+
+    function onEditChange(el) {
+      finalTranscript = el.value;
+      const hasText = finalTranscript.trim().length > 0;
+      document.getElementById('summarize-btn').disabled = !hasText;
+      document.getElementById('summarize-btn').classList.toggle('ready', hasText);
+    }
+
+    async function summarize() {
+      const text = finalTranscript.trim();
+      if (!text) return;
+
+      const mode = document.getElementById('mode-select').value;
+      const btn = document.getElementById('summarize-btn');
+
+      if (mode === 'original') {
+        currentSummary = text;
+        showResult(currentSummary, mode);
+        return;
+      }
+
+      const apiKey = document.getElementById('api-key-input').value.trim();
+      if (!apiKey) {
+        showError('Bitte gib deinen Claude API-Schlüssel oben ein.');
+        return;
+      }
+
+      const prompts = {
+        kurz: `Fasse den folgenden Text in 2-4 prägnanten Sätzen zusammen:\n\n${text}`,
+        bullets: `Extrahiere die wichtigsten Punkte als klare Stichpunkte (mit • als Bullet) aus folgendem Text:\n\n${text}`,
+        bericht: `Erstelle einen strukturierten Bericht mit Überschriften (## für Abschnitte) aus folgendem Text:\n\n${text}`,
+      };
+
+      btn.textContent = '⏳ Verarbeitung...';
+      btn.disabled = true;
+      showError('');
+
+      try {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 1000,
+            messages: [{ role: 'user', content: prompts[mode] }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        currentSummary = data.content?.map(b => b.text || '').join('') || '';
+        showResult(currentSummary, mode);
+      } catch (e) {
+        showError('Fehler bei der KI-Verarbeitung: ' + e.message);
+      }
+
+      btn.textContent = '✨ Zusammenfassen';
+      btn.disabled = false;
+      btn.classList.add('ready');
+    }
+
+    function showResult(text, mode) {
+      const container = document.getElementById('result-content');
+      container.innerHTML = `
+        <div class="result-meta">${MODES[mode] || mode}</div>
+        <div class="result-box" id="summary-text">${escapeHtml(text)}</div>
+        <div class="result-btn-row">
+          <button class="btn btn-copy" id="copy-btn" onclick="copyText()">📋 Kopieren</button>
+          <button class="btn btn-download" onclick="downloadDoc()">📄 Als Word speichern</button>
+        </div>`;
+      switchTab('ergebnis');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    async function copyText() {
+      await navigator.clipboard.writeText(currentSummary);
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = '✓ Kopiert!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = '📋 Kopieren'; btn.classList.remove('copied'); }, 2000);
+    }
+
+    function downloadDoc() {
+      const date = new Date().toLocaleDateString('de-DE');
+      const mode = document.getElementById('mode-select').value;
+      const title = MODES[mode] || 'Notiz';
+      const lines = currentSummary.split('\n').map(l => `<p>${l || '&nbsp;'}</p>`).join('');
+      const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office'
+        xmlns:w='urn:schemas-microsoft-com:office:word'
+        xmlns='http://www.w3.org/TR/REC-html40'>
+        <head><meta charset='utf-8'>
+        <style>
+          body { font-family: Arial, sans-serif; font-size: 12pt; margin: 2cm; }
+          h1 { font-size: 16pt; color: #1a1a2e; border-bottom: 2px solid #e05c2a; padding-bottom: 6pt; }
+          p { line-height: 1.6; }
+          .meta { color: #888; font-size: 10pt; margin-bottom: 20pt; }
+        </style></head>
+        <body>
+          <h1>${title}</h1>
+          <p class="meta">Erstellt am ${date} · VoiceNotes AI</p>
+          ${lines}
+        </body></html>`;
+      const blob = new Blob([html], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `VoiceNote_${date.replace(/\./g,'-')}.doc`;
+      a.click(); URL.revokeObjectURL(url);
+    }
+
+    function clearAll() {
+      finalTranscript = '';
+      currentSummary = '';
+      updateTranscriptDisplay();
+      showError('');
+      document.getElementById('result-content').innerHTML = `
+        <div class="empty-result">
+          <div class="icon">✨</div>
+          <p>Noch kein Ergebnis. Nimm zuerst Text auf und klicke auf „Zusammenfassen".</p>
+          <button class="btn btn-back" onclick="switchTab('aufnahme')">→ Zur Aufnahme</button>
+        </div>`;
+      switchTab('aufnahme');
+    }
+  </script>
+</body>
+</html>
